@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-layout="classic">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>灵枢 Pro - 灵境矩阵裂变引擎</title>
+    <style> 
+        /* ✨ 主题调色盘 */
+        :root[data-theme="dark"] {
+            --bg-app: #18181b; --bg-panel: #27272a; --bg-input: #3f3f46; --bg-input-hover: #52525b;
+            --border-color: #3f3f46; --border-focus: #60a5fa; --text-primary: #a1a1aa;
+            --text-secondary: #8b8b93; --text-bright: #f4f4f5; --accent-color: #d4d4d8;
+            --accent-hover: #ffffff; --danger-color: #ef4444; --success-color: #10b981;
+            --warning-color: #f59e0b; --font-mono: "Fira Code", "Consolas", monospace;
+        }
+        :root[data-theme="light"] {
+            --bg-app: #f3f4f6; --bg-panel: #ffffff; --bg-input: #f8fafc; --bg-input-hover: #f1f5f9;
+            --border-color: #cbd5e1; --border-focus: #3b82f6; --text-primary: #475569;
+            --text-secondary: #64748b; --text-bright: #0f172a; --accent-color: #3b82f6;
+            --accent-hover: #2563eb; --danger-color: #ef4444; --success-color: #10b981;
+            --warning-color: #f59e0b; --font-mono: "Fira Code", "Consolas", monospace;
+        }
+
+        /* 🚀 布局引擎 */
+        :root[data-layout="nle"] .workspace {
+            grid-template-columns: minmax(300px, 3fr) minmax(400px, 4fr) minmax(300px, 3fr); 
+            grid-template-rows: 1fr 240px; 
+        }
+        :root[data-layout="nle"] .panel-media { grid-column: 1; grid-row: 1; }
+        :root[data-layout="nle"] .panel-console { grid-column: 1; grid-row: 2; }
+        :root[data-layout="nle"] .panel-settings { 
+            grid-column: 2; grid-row: 1 / 3; 
+            display: grid; grid-template-rows: 1fr 240px; gap: 16px; 
+            padding: 0; background: transparent; border: none; box-shadow: none;
+        }
+        :root[data-layout="nle"] .panel-settings .panel { height: 100%; margin: 0; }
+        :root[data-layout="nle"] .panel-output { grid-column: 3; grid-row: 1 / 3; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text-primary); height: 100vh; display: flex; flex-direction: column; overflow: hidden; font-size: 13px; background: var(--bg-app); }
+        
+        /* 顶部导航栏 */
+        .header { height: 56px; background-color: var(--bg-panel); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; -webkit-app-region: drag; user-select: none; z-index: 10; }
+        .header-left { display: flex; align-items: center; gap: 12px; width: 250px; }
+        .logo { width: 20px; height: 20px; color: var(--success-color); }
+        .app-title { font-size: 14px; font-weight: 600; color: var(--text-bright); letter-spacing: 0.5px;}
+        
+        .header-center { -webkit-app-region: no-drag; display: flex; background: var(--bg-input); padding: 4px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .nav-tab { padding: 6px 20px; border-radius: 6px; cursor: pointer; color: var(--text-secondary); font-size: 13px; font-weight: 500; transition: all 0.2s; border: none; background: transparent; display: flex; align-items: center; gap: 6px; }
+        .nav-tab:hover { color: var(--text-bright); }
+        .nav-tab.active { background: var(--bg-panel); color: var(--text-bright); box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        
+        .header-right { -webkit-app-region: no-drag; display: flex; gap: 10px; align-items: center; width: 250px; justify-content: flex-end; }
+        
+        .page { display: none; flex: 1; flex-direction: column; overflow: hidden; animation: fadeIn 0.3s ease; }
+        .page.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 通用组件 */
+        .workspace { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(400px, 2fr) minmax(320px, 1fr); grid-template-rows: 1fr 160px; gap: 16px; padding: 16px; flex: 1; overflow: hidden; }
+        .panel { background-color: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
+        .panel-header { height: 38px; background-color: var(--bg-panel); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; padding: 0 16px; font-size: 12px; font-weight: 500; color: var(--text-bright); user-select: none; gap: 8px; }
+        
+        .panel-header svg { width: 14px; height: 14px; color: var(--text-secondary); flex-shrink: 0; }
+        
+        .panel-content { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; }
+        .panel-media { grid-column: 1; grid-row: 1; }
+        .panel-settings { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 16px; background: transparent; border: none; box-shadow: none; overflow-y: auto; padding-right: 4px; }
+        .panel-settings .panel { flex: 0 0 auto; }
+        .panel-output { grid-column: 3; grid-row: 1; }
+        .panel-console { grid-column: 1 / -1; grid-row: 2; }
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        .control-label { font-size: 13px; color: var(--text-bright); display: flex; justify-content: space-between; align-items: center; font-weight: 500; }
+        .control-desc { font-size: 12px; color: var(--text-secondary); margin-top: -4px; }
+        .file-box { display: flex; background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; transition: all 0.15s ease; height: 34px; }
+        .file-box:focus-within { border-color: var(--border-focus); }
+        .file-box input { flex: 1; background: transparent; border: none; color: var(--text-bright); padding: 0 12px; font-size: 13px; outline: none; text-overflow: ellipsis; cursor: pointer; direction: rtl; text-align: left; }
+        .file-box button { background: transparent; border: none; border-left: 1px solid var(--border-color); color: var(--text-primary); padding: 0 12px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.15s ease; }
+        .file-box button:hover { background: var(--bg-input-hover); color: var(--text-bright); }
+        .slider-row { display: flex; align-items: center; gap: 12px; }
+        .slider-row input[type="range"] { flex: 1; -webkit-appearance: none; height: 4px; background: var(--border-color); border-radius: 2px; outline: none; }
+        .slider-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text-bright); cursor: pointer; border: 1px solid var(--border-color); transition: transform 0.1s; }
+        .slider-value { width: 48px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 0; text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--text-bright); }
+        .input-standard { width: 100%; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-bright); padding: 8px 12px; border-radius: 6px; font-size: 13px; outline: none; transition: all 0.15s ease; }
+        .console-output { font-family: var(--font-mono); font-size: 12px; line-height: 1.6; color: var(--text-secondary); overflow-y: auto; height: 100%; padding: 16px; background: var(--bg-app); }
+        .console-output .info { color: var(--text-bright); }
+        .console-output .success { color: var(--success-color); }
+        .console-output .error { color: var(--danger-color); }
+        .action-bar { height: 64px; background-color: var(--bg-panel); border-top: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 10; flex-shrink: 0; }
+        .intensity-meter { display: flex; align-items: center; gap: 12px; width: 250px; }
+        .intensity-meter span { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+        .meter-track { flex: 1; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; }
+        .meter-fill { height: 100%; width: 20%; background: var(--text-bright); transition: width 0.3s ease, background-color 0.3s ease; }
+        .btn-primary { background-color: var(--success-color); color: #fff; border: none; border-radius: 6px; padding: 10px 28px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s ease; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4); }
+        .btn-primary:active { transform: translateY(1px); }
+        .btn-primary:disabled { background-color: var(--bg-input); color: var(--text-secondary); cursor: not-allowed; box-shadow: none; }
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        
+        /* 渲染弹窗专属 */
+        .export-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 9999; align-items: center; justify-content: center; }
+        .export-modal.show { display: flex; }
+        .export-content { background: #18181b; width: 750px; border-radius: 12px; overflow: hidden; border: 1px solid #3f3f46; box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: sans-serif; }
+        .export-header { display: flex; justify-content: space-between; padding: 18px 24px; background: #27272a; border-bottom: 1px solid #3f3f46; align-items: center; }
+        .export-title { font-size: 16px; font-weight: bold; color: #f4f4f5; display: flex; align-items: center; gap: 10px; }
+        .export-body { display: flex; height: 320px; }
+        .export-left { flex: 1.2; background: #09090b; border-right: 1px solid #3f3f46; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .export-right { flex: 1; background: #18181b; padding: 20px; display: flex; flex-direction: column; }
+        .circular-progress { width: 140px; height: 140px; border-radius: 50%; background: conic-gradient(#10b981 0%, #27272a 0%); display: flex; align-items: center; justify-content: center; margin-bottom: 24px; transition: background 0.3s; }
+        .inner-circle { width: 120px; height: 120px; border-radius: 50%; background: #09090b; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; color: #10b981; }
+        .export-logs { flex: 1; overflow-y: auto; font-size: 12px; color: #71717a; line-height: 2; }
+        .current-log { color: #f4f4f5; font-weight: bold; }
+        .export-footer { padding: 16px 24px; background: #27272a; border-top: 1px solid #3f3f46; display: flex; justify-content: space-between; align-items: center; }
+        .btn-cancel { background: #450a0a; color: #f87171; border: 1px solid #7f1d1d; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div id="loginOverlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #1e1e1e; display: flex; justify-content: center; align-items: center; z-index: 9999;">
+        <div style="background: #2d2d2d; padding: 40px; border-radius: 12px; text-align: center; color: white; width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+            <h2>灵枢 Pro 激活验证</h2>
+            <p style="font-size: 12px; color: #888; margin-bottom: 20px;">首次激活将绑定当前电脑硬件</p>
+            <input type="text" id="licenseInput" placeholder="请输入您的卡密" style="width: 100%; padding: 10px; margin-bottom: 20px; border-radius: 6px; border: 1px solid #555; background: #444; color: white;">
+            <button id="loginBtn" style="width: 100%; padding: 12px; background: #10b981; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">立即激活并登录</button>
+            <p id="loginMsg" style="font-size: 12px; color: #ef4444; margin-top: 15px;"></p>
+        </div>
+    </div>
+
+    <div id="mainApp" style="display: none; flex-direction: column; flex: 1; height: 100vh; width: 100vw;">
+        <header class="header">
+            <div class="header-left" style="width: auto; flex: 1;">
+                <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                <div class="app-title">灵境 <span style="font-weight: 400; color: var(--text-secondary); font-size: 12px; margin-left: 4px;">v3.1.7</span></div>
+                
+                <div style="-webkit-app-region: no-drag; display: flex; align-items: center; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; padding: 4px 10px; margin-left: 24px; gap: 8px;">
+                    <span style="font-size: 12px; color: var(--text-secondary);">预设:</span>
+                    <select id="presetSelector" style="background: transparent; color: var(--text-bright); border: none; outline: none; font-size: 12px; cursor: pointer;">
+                        <option value="preset_1">方案 1</option>
+                        <option value="preset_2">方案 2</option>
+                        <option value="preset_3">方案 3</option>
+                    </select>
+                    <div style="width: 1px; height: 14px; background: var(--border-color); margin: 0 4px;"></div>
+                    <button id="btnSavePreset" style="background: transparent; color: var(--success-color); border: none; font-size: 12px; cursor: pointer; font-weight: bold; white-space: nowrap; transition: 0.2s;">💾 保存</button>
+                    <button id="btnLoadPreset" style="background: transparent; color: var(--text-bright); border: none; font-size: 12px; cursor: pointer; white-space: nowrap; transition: 0.2s;">📂 读取</button>
+                </div>
+            </div>
+            
+            <div class="header-center">
+                <button class="nav-tab active" id="tabFission">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    矩阵裂变引擎
+                </button>
+                <button class="nav-tab" id="tabWash">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                    工业洗稿工厂
+                </button>
+            </div>
+
+            <div class="header-right" style="-webkit-app-region: no-drag; display: flex; gap: 10px; align-items: center; justify-content: flex-end; width: auto; flex: 1;">
+                <select id="layoutSelector" style="background: var(--bg-input); color: var(--text-bright); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 8px; outline: none; font-size: 12px; cursor: pointer; margin-right: 8px;">
+                    <option value="classic">🖥️ 经典工作台</option>
+                    <option value="nle">🎬 影视工业流</option>
+                </select>
+                <select id="themeSelector" style="background: var(--bg-input); color: var(--text-bright); border: 1px solid var(--border-color); border-radius: 4px; padding: 4px 8px; outline: none; font-size: 12px; cursor: pointer;">
+                    <option value="dark">🌙 暗夜极客</option>
+                    <option value="light">☀️ 简约白昼</option>
+                </select>
+            </div>
+        </header>
+
+        <div id="pageFission" class="page active">
+            <div class="workspace">
+                <div class="panel panel-media">
+                    <div class="panel-header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        媒体池 (Media Pool)
+                    </div>
+                    <div class="panel-content">
+                        <div class="control-group">
+                            <div class="control-label">专属开头素材 (可选)</div>
+                            <div class="control-desc">固定作为前1-5个片段，支持多选</div>
+                            <div class="file-box">
+                                <input type="text" id="introVideoDir" placeholder="点击选择开头..." readonly data-paths="" onclick="selectPath('introVideoDir', true)">
+                                <button type="button" onclick="selectPath('introVideoDir', false)">文件</button>
+                                <button type="button" onclick="selectPath('introVideoDir', true)">目录</button>
+                            </div>
+                            <div id="introVideoDirCount" style="font-size: 12px; color: var(--success-color); margin-top: 4px;">(未选素材)</div>
+                            <div class="slider-container" style="margin-top: 10px;">
+                                <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">
+                                    <span>使用片段数量</span><span id="introCountVal">1</span>
+                                </div>
+                                <input type="range" id="introCount" min="1" max="5" step="1" value="1" style="width: 100%;" oninput="document.getElementById('introCountVal').innerText = this.value">
+                            </div>
+                            <div style="display: flex; gap: 8px; margin-top: 8px; align-items: center; background: var(--bg-input); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+                                <span style="font-size: 12px; color: var(--warning-color); font-weight: bold;">✂️ 智能裁剪:</span>
+                                <label style="font-size: 12px; color: var(--text-secondary); margin-left: 4px;">掐头</label>
+                                <input type="number" id="introTrimStart" class="input-standard" value="0" min="0" max="10" step="0.1" style="width: 55px; padding: 2px 4px; height: 24px; font-size: 12px;">
+                                <span style="font-size: 12px; color: var(--text-secondary);">秒</span>
+                                
+                                <label style="font-size: 12px; color: var(--text-secondary); margin-left: 10px;">去尾</label>
+                                <input type="number" id="introTrimEnd" class="input-standard" value="0" min="0" max="10" step="0.1" style="width: 55px; padding: 2px 4px; height: 24px; font-size: 12px;">
+                                <span style="font-size: 12px; color: var(--text-secondary);">秒</span>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">视频底料库</div>
+                            <div class="control-desc">支持多选文件或整个文件夹</div>
+                            <div class="file-box">
+                                <input type="text" id="videoDir" placeholder="点击选择底料..." readonly onclick="selectPath('videoDir', true)">
+                                <button type="button" onclick="selectPath('videoDir', false)">文件</button>
+                                <button type="button" onclick="selectPath('videoDir', true)">目录</button>
+                            </div>
+                            <div id="videoDirCount" style="font-size: 12px; color: var(--success-color); margin-top: 4px;">(未选素材)</div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label" style="color: #f59e0b;">👻 幽灵暗标图库 (防搬运)</div>
+                            <div class="control-desc">请选择存有大量图片的文件夹</div>
+                            <div class="file-box">
+                                <input type="text" id="stickerDir" placeholder="点击选择贴纸库..." readonly data-paths="" onclick="selectPath('stickerDir', true)">
+                                <button type="button" onclick="selectPath('stickerDir', true)" style="width:  80px;">选择目录</button>
+                            </div>
+                            <div id="stickerDirCount" style="font-size: 12px; color: var(--success-color); margin-top: 4px;">(未选素材)</div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">主导解说音频</div>
+                            <div class="control-desc">决定最终视频的时长</div>
+                            <div class="file-box">
+                                <input type="text" id="voicePath" placeholder="点击选择音频..." readonly onclick="selectPath('voicePath', false)">
+                                <button type="button" onclick="selectPath('voicePath', false)" style="width: 80px;">浏览文件</button>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">外挂字幕文件 (.srt)</div>
+                            <div class="control-desc">可选，自动寻找同名文件</div>
+                            <div class="file-box">
+                                <input type="text" id="srtPath" placeholder="点击选择字幕..." readonly onclick="selectPath('srtPath', false)">
+                                <button type="button" onclick="selectPath('srtPath', false)" style="width: 80px;">浏览文件</button>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span>背景音乐库 (BGM)</span>
+                                <button type="button" onclick="clearBgm()" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--danger-color); border-radius: 4px; padding: 2px 10px; font-size: 12px; cursor: pointer; transition: 0.2s;">🗑️ 清空列表</button>
+                            </div>
+                            <div class="control-desc">随机抽取作为背景音乐</div>
+                            
+                            <div class="file-box">
+                                <input type="text" id="bgmPath" placeholder="点击选择BGM..." readonly onclick="selectPath('bgmPath', true)">
+                                <button type="button" onclick="selectPath('bgmPath', false)">文件</button>
+                                <button type="button" onclick="selectPath('bgmPath', true)">目录</button>
+                            </div>
+                            <div id="bgmPathCount" style="font-size: 12px; color: var(--success-color); margin-top: 4px;">(未选素材)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-settings">
+                    <div class="panel panel-audio">
+                        <div class="panel-header">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                            音频混音器 (Audio Mixer)
+                        </div>
+                        <div class="panel-content">
+                            <div class="settings-grid">
+                                <div class="control-group">
+                                    <div class="control-label">解说音量 <span>(Voice)</span></div>
+                                    <div class="slider-row"><input type="range" id="voiceVolume" min="0" max="2.0" step="0.1" value="1.0" oninput="updateSlider('voiceVolume', this.value, 'x')"><div class="slider-value" id="voiceVolumeVal">1.0x</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">BGM 音量 <span>(-100静音)</span></div>
+                                    <div class="slider-row"><input type="range" id="bgmVolume" min="-100" max="100" step="1" value="-80" oninput="updateSlider('bgmVolume', this.value, '')"><div class="slider-value" id="bgmVolumeVal">-80</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">整体主音量 <span>(Master)</span></div>
+                                    <div class="slider-row"><input type="range" id="masterVolume" min="0" max="2.0" step="0.1" value="1.0" oninput="updateSlider('masterVolume', this.value, 'x')"><div class="slider-value" id="masterVolumeVal">1.0x</div></div>
+                                </div>
+                            </div>
+                            <div style="height: 1px; background: var(--border-color); margin: 5px 0;"></div>
+                            <div class="settings-grid">
+                                <div class="control-group">
+                                    <div class="control-label">BGM 最小速度</div>
+                                    <div class="slider-row"><input type="range" id="bgmSpeedMin" min="0.5" max="1.5" step="0.05" value="0.9" oninput="updateSlider('bgmSpeedMin', this.value, 'x')"><div class="slider-value" id="bgmSpeedMinVal">0.9x</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">BGM 最大速度</div>
+                                    <div class="slider-row"><input type="range" id="bgmSpeedMax" min="0.5" max="2.0" step="0.05" value="1.2" oninput="updateSlider('bgmSpeedMax', this.value, 'x')"><div class="slider-value" id="bgmSpeedMaxVal">1.2x</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">BGM 最小变调</div>
+                                    <div class="slider-row"><input type="range" id="bgmPitchMin" min="0.8" max="1.2" step="0.02" value="0.95" oninput="updateSlider('bgmPitchMin', this.value, '')"><div class="slider-value" id="bgmPitchMinVal">0.95</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">BGM 最大变调</div>
+                                    <div class="slider-row"><input type="range" id="bgmPitchMax" min="0.8" max="1.5" step="0.02" value="1.15" oninput="updateSlider('bgmPitchMax', this.value, '')"><div class="slider-value" id="bgmPitchMaxVal">1.15</div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel panel-video">
+                        <div class="panel-header">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                            画面去重特效 (Video FX)
+                        </div>
+                        <div class="panel-content">
+                            <div class="settings-grid">
+                                <div class="control-group">
+                                    <div class="control-label">素材最小变速</div>
+                                    <div class="slider-row"><input type="range" id="videoSpeedMin" min="0.5" max="1.0" step="0.05" value="0.8" oninput="updateSlider('videoSpeedMin', this.value, 'x')"><div class="slider-value" id="videoSpeedMinVal">0.8x</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">素材最大变速</div>
+                                    <div class="slider-row"><input type="range" id="videoSpeedMax" min="1.0" max="2.0" step="0.05" value="1.2" oninput="updateSlider('videoSpeedMax', this.value, 'x')"><div class="slider-value" id="videoSpeedMaxVal">1.2x</div></div>
+                                </div>
+                                <div class="control-group">
+                                    <div class="control-label">随机旋转幅度</div>
+                                    <div class="slider-row"><input type="range" id="maxRotation" min="0" max="15" step="1" value="3" oninput="updateSlider('maxRotation', this.value, '°')"><div class="slider-value" id="maxRotationVal">3°</div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel panel-output">
+                    <div class="panel-header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        渲染输出 (Render)
+                    </div>
+                    <div class="panel-content">
+                        <div class="control-group">
+                            <div class="control-label">保存位置</div>
+                            <div class="file-box">
+                                <input type="text" id="outputDir" placeholder="输出目录" value="C:/output" readonly onclick="selectPath('outputDir', true)">
+                                <button type="button" onclick="selectPath('outputDir', true)">更改</button>
+                            </div>
+                        </div>
+
+                        <div class="settings-grid" style="gap: 12px; margin-bottom: 8px;">
+                            <div class="control-group">
+                                <div class="control-label" style="font-size: 12px;">生成数量</div>
+                                <input type="number" id="outputCount" class="input-standard" min="1" max="500" value="1">
+                            </div>
+                            <div class="control-group">
+                                <div class="control-label" style="font-size: 12px; color: #f59e0b;">并发任务数</div>
+                                <select id="concurrentCount" class="input-standard">
+                                    <option value="1">1并发 (单线程排队)</option>
+                                    <option value="2">2并发 (速度翻倍)</option>
+                                    <option value="3" selected>3并发 (狂暴吃显卡)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="settings-grid" style="gap: 12px; margin-bottom: 8px;">
+                            <div class="control-group">
+                                <div class="control-label" style="font-size: 12px;">渲染引擎</div>
+                                <select id="engineSelect" class="input-standard">
+                                    <option value="cpu">CPU (兼容)</option>
+                                    <option value="gpu" selected>N卡 NVENC (极速)</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <div class="control-label" style="font-size: 12px; color: #10b981;">输出分辨率</div>
+                                <select id="resolutionSelect" class="input-standard">
+                                    <option value="720" selected>720P (极速且省硬盘)</option>
+                                    <option value="1080">1080P (原画高清)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="control-group" style="margin-top: 10px;">
+                            <div class="control-label" style="font-size: 12px; color: #60a5fa;">📐 非 9:16 素材适配方案</div>
+                            <select id="fitStrategy" class="input-standard" style="height: 34px; font-size: 12px;">
+                                <option value="blur" selected>✨ 高性能高斯模糊 (保留全画面)</option>
+                                <option value="crop">✂️ 智能中心裁剪 (全屏铺满)</option>
+                                <option value="none">🎞️ 原始拉伸 (带黑边/变形)</option>
+                            </select>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">文件命名前缀</div>
+                            <textarea id="outputPrefix" class="input-standard" style="min-height: 40px; resize: vertical; line-height: 1.5; font-family: inherit;">视频裂变</textarea>
+                            <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px;">
+                                <input type="checkbox" id="createSubFolder" checked style="cursor: pointer; width: 14px; height: 14px; accent-color: var(--border-focus);">
+                                <label for="createSubFolder" style="font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none;">自动以此前缀创建独立文件夹</label>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">👻 贴纸透明度 <span id="stickerAlphaVal">0.05</span></div>
+                            <div class="slider-row">
+                                <input type="range" id="stickerAlpha" min="0.01" max="1.0" step="0.01" value="0.05" oninput="updateSlider('stickerAlpha', this.value, '')">
+                            </div>
+                        </div>
+
+                        <div class="control-group" style="background: rgba(16, 185, 129, 0.05); border: 1px dashed var(--success-color); padding: 12px; border-radius: 8px; margin-bottom: 8px;">
+                            <div class="control-label" style="color: var(--success-color); font-size: 10px;">
+                                <span>🚀 极速引擎：全屏透明水印库</span>
+                                <button type="button" onclick="document.getElementById('watermarkDir').value=''; document.getElementById('watermarkDir').removeAttribute('data-paths'); document.getElementById('watermarkDirCount').innerText='(未选素材，当前使用下方代码文字)';" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--danger-color); border-radius: 4px; padding: 2px 10px; font-size: 12px; cursor: pointer; transition: 0.2s;">🗑️ 清空</button>
+                            </div>
+                            <div class="control-desc" style="margin-bottom: 8px; color: var(--text-secondary);">💡 选中文件夹后，将自动屏蔽下方文字；清空则恢复文字模式</div>
+                            <div class="file-box">
+                                <input type="text" id="watermarkDir" placeholder="点击选择全屏PNG文件夹..." readonly data-paths="" onclick="selectPath('watermarkDir', true)">
+                                <button type="button" onclick="selectPath('watermarkDir', true)" style="width: 80px; color: var(--success-color);">选择目录</button>
+                            </div>
+                            <div id="watermarkDirCount" style="font-size: 12px; color: var(--success-color); margin-top: 4px;">(未选素材，当前使用下方代码文字)</div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">自定义角标文字</div>
+                            <input type="text" id="badgeText" class="input-standard" placeholder="例如: 热门小说" value="热门小说">
+                        </div>
+
+                        <div class="control-group" style="margin-top: 5px;">
+                            <div class="control-label">侧边免责声明 (支持横竖排)</div>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="sideText" class="input-standard" value="AI生成，仅供娱乐" style="flex: 1;">
+                                <select id="sideTextLayout" class="input-standard" style="width: 110px; cursor: pointer;">
+                                    <option value="vertical" selected>⬇️ 竖排</option>
+                                    <option value="horizontal">➡️ 横排</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">底部免责长文 (强制横排)</div>
+                            <input type="text" id="bottomText" class="input-standard" value="故事纯属虚构，请勿模仿；内容均属于广告创意，无任何不良导向">
+                        </div>
+
+                        <div class="control-group" style="margin-top: 5px;">
+                            <div class="control-label" style="margin-bottom: 5px;">高级字幕参数</div>
+                            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 5px;">
+                                <label style="width: 70px; font-size: 12px; color: var(--text-secondary);">字幕字体:</label>
+                                <select id="subFontName" class="input-standard" style="flex: 1; height: 28px; padding: 0 8px;">
+                                    <option value="Microsoft YaHei" selected>微软雅黑 (推荐)</option>
+                                    <option value="SimHei">系统黑体</option>
+                                    <option value="KaiTi">系统楷体</option>
+                                    <option value="SimSun">系统宋体</option>
+                                </select>
+                            </div>
+                            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 5px;">
+                                <label style="width: 70px; font-size: 12px; color: var(--text-secondary);">字号:</label>
+                                <input type="number" id="subSize" class="input-standard" value="22" min="10" max="60" style="flex: 1; padding: 4px 8px;">
+                            </div>
+                            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 5px;">
+                                <label style="width: 70px; font-size: 12px; color: var(--text-secondary);">底部边距:</label>
+                                <input type="number" id="subMargin" class="input-standard" value="150" min="0" max="500" style="flex: 1; padding: 4px 8px;">
+                            </div>
+                            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 5px;">
+                                <label style="width: 70px; font-size: 12px; color: var(--text-secondary);">文字颜色:</label>
+                                <input type="color" id="subColor" value="#FFFFFF" style="flex: 1; height: 28px; border: none; border-radius: 4px; background: none; cursor: pointer;">
+                            </div>
+                            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 5px;">
+                                <label style="width: 70px; font-size: 12px; color: var(--text-secondary);">描边颜色:</label>
+                                <input type="color" id="subOutlineColor" value="#000000" style="flex: 1; height: 28px; border: none; border-radius: 4px; background: none; cursor: pointer;">
+                            </div>
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <label style="width: 70px; font-size: 12px; color: var(--text-secondary);">描边粗细:</label>
+                                <input type="number" id="subOutlineWidth" class="input-standard" value="1.5" step="0.5" min="0" max="10" style="flex: 1; padding: 4px 8px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel panel-console">
+                    <div class="panel-header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                        控制台 (Console)
+                    </div>
+                    <div class="console-output" id="logConsole">
+                        <span class="info">[System] 灵枢 Pro 引擎初始化成功，等待指令...</span><br>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <div class="intensity-meter">
+                    <span>去重强度评估</span>
+                    <div class="meter-track"><div id="intensityBar" class="meter-fill"></div></div>
+                    <span id="intensityText" style="width: 35px; text-align: right;">20%</span>
+                </div>
+                <button class="btn-primary" id="startBtn">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    一键启动裂变渲染
+                </button>
+            </div>
+        </div>
+
+        <div id="pageWash" class="page">
+            <div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px; background: url('data:image/svg+xml;utf8,<svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"2\" cy=\"2\" r=\"1\" fill=\"%23ffffff05\"/></svg>');">
+                <div class="panel" style="width: 100%; max-width: 750px; padding: 40px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border: 1px solid #3f3f46;">
+                    <h2 style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px; color: #10b981; font-size: 24px;">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                        工业级素材提纯工厂
+                    </h2>
+                    <div style="font-size: 14px; color: #a1a1aa; margin-bottom: 35px; line-height: 1.6;">
+                        利用 N 卡 NVENC 硬件加速，一键将脏视频统一画幅、统一帧率、彻底剥离背景杂音。<br>
+                        <span style="color: #f59e0b;">(💡 经过提纯的纯净 MP4，放入裂变引擎中渲染，速度提升 50% 且 0 报错！)</span>
+                    </div>
+                    
+                    <div class="control-group" style="margin-bottom: 25px;">
+                        <div class="control-label" style="font-size: 14px;">📁 脏素材目录 (输入)</div>
+                        <div class="file-box" style="height: 42px;">
+                            <input type="text" id="washInputDir" placeholder="点击选择..." style="font-size: 14px; cursor: pointer;" readonly onclick="selectPath('washInputDir', true)">
+                            <button type="button" onclick="selectPath('washInputDir', true)" style="width: 120px; font-size: 14px;">选择目录</button>
+                        </div>
+                        <div id="washInputDirCount" style="font-size: 12px; color: var(--success-color); margin-top: 6px;">(未选素材)</div>
+                    </div>
+                    
+                    <div class="control-group" style="margin-bottom: 35px;">
+                        <div class="control-label" style="font-size: 14px;">✨ 纯净库位置 (输出)</div>
+                        <div class="file-box" style="height: 42px;">
+                            <input type="text" id="washOutputDir" placeholder="点击选择..." style="font-size: 14px; cursor: pointer;" readonly onclick="selectPath('washOutputDir', true)">
+                            <button type="button" onclick="selectPath('washOutputDir', true)" style="width: 120px; font-size: 14px;">选择目录</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-grid" style="margin-bottom: 20px;">
+                        <div class="control-group">
+                            <div class="control-label">输出画幅规则</div>
+                            <select id="washOrientation" class="input-standard" style="height: 40px; font-size: 14px;">
+                                <option value="vertical" selected>📱 统一输出为 竖屏 (9:16)</option>
+                                <option value="horizontal">🖥️ 统一输出为 横屏 (16:9)</option>
+                            </select>
+                        </div>
+                        <div class="control-group">
+                            <div class="control-label">强转分辨率</div>
+                            <select id="washResolution" class="input-standard" style="height: 40px; font-size: 14px;">
+                                <option value="720" selected>标准 720P (极速压制，防卡顿)</option>
+                                <option value="1080">超清 1080P (耗时略长)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="control-group" style="margin-bottom: 40px;">
+                        <div class="control-label" style="font-size: 14px; color: var(--warning-color);">✂️ 智能裁剪 (掐头去尾去Logo)</div>
+                        <div style="display: flex; gap: 15px; align-items: center; background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border-color);">
+                            <label style="font-size: 14px; color: var(--text-secondary);">掐头</label>
+                            <input type="number" id="washTrimStart" class="input-standard" value="0" min="0" max="60" step="0.1" style="width: 80px; height: 34px;">
+                            <span style="font-size: 14px; color: var(--text-secondary);">秒</span>
+                            
+                            <div style="width: 1px; height: 20px; background: var(--border-color); margin: 0 10px;"></div>
+
+                            <label style="font-size: 14px; color: var(--text-secondary);">去尾</label>
+                            <input type="number" id="washTrimEnd" class="input-standard" value="0" min="0" max="60" step="0.1" style="width: 80px; height: 34px;">
+                            <span style="font-size: 14px; color: var(--text-secondary);">秒</span>
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 8px;">(💡 安全锁：若原视频时长过短，将自动跳过裁剪防崩溃)</div>
+                    </div>
+
+                    <button class="btn-primary" id="startWashBtn" style="width: 100%; padding: 16px; font-size: 16px; border-radius: 8px;">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        一键启动显卡提纯流水线
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="exportModal" class="export-modal">
+            <div class="export-content">
+                <div class="export-header">
+                    <div class="export-title">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                        <span id="exportMainTitle">系统引擎启动中...</span>
+                    </div>
+                    <div style="color: #10b981; font-size: 13px; font-family: monospace;" id="exportTimerText">耗时: 00:00</div>
+                </div>
+                <div class="export-body">
+                    <div class="export-left">
+                        <div class="circular-progress" id="exportCircle">
+                            <div class="inner-circle"><span id="exportPercent">0%</span></div>
+                        </div>
+                        <div style="color: #a1a1aa; font-size: 12px;" id="exportStatusText">正在全速压榨硬件算力...</div>
+                    </div>
+                    <div class="export-right">
+                        <div style="color: #f4f4f5; font-size: 13px; margin-bottom: 12px; border-bottom: 1px solid #3f3f46; padding-bottom: 8px;">实时日志监控</div>
+                        <div class="export-logs" id="exportLogList"></div>
+                    </div>
+                </div>
+                <div class="export-footer">
+                    <div style="color: #71717a; font-size: 12px; width: 80%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" id="exportPathText">目标位置: 准备中...</div>
+                    <button class="btn-cancel" onclick="location.reload()">■ 强行终止</button>
+                </div>
+            </div>
+        </div>
+    </div> <script src="./renderer.js"></script>
+</body>
+</html>

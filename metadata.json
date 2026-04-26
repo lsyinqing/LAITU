@@ -1,0 +1,5 @@
+{
+  "name": "lingshu-pro-lingjing",
+  "description": "A Node.js script to randomly select and merge 3 MP4 videos.",
+  "requestFramePermissions": []
+}
